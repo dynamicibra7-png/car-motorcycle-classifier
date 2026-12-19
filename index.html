@@ -1,0 +1,135 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car vs Motorcycle Classifier</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f1f5f9;
+            color: #1e293b;
+            padding: 30px;
+            text-align: center;
+        }
+        .container {
+            max-width: 500px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px #00000012;
+        }
+        img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        input {
+            max-width: 100%;
+            margin: 20px 0;
+        }
+        .bar {
+            background: #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 8px 0 16px;
+        }
+        .fill {
+            background: #2563eb;
+            height: 12px;
+        }
+        #results {
+            text-align: left;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Car vs Motorcycle Classifier</h1>
+        <p>Upload an image to identify whether it is a car or a motorcycle.</p>
+
+        <p id="status">Loading AI model...</p>
+        <input type="file" id="upload" accept="image/*" disabled>
+        <img id="preview" alt="Uploaded image" hidden>
+        <h2 id="prediction"></h2>
+        <div id="results"></div>
+        <hr>
+        <p>Developed by Ibrahim | EE Student, IST</p>
+    </div>
+
+    <script>
+        let model;
+        const upload = document.getElementById("upload");
+        const preview = document.getElementById("preview");
+        const status = document.getElementById("status");
+
+        async function init() {
+            try {
+                model = await tmImage.load(
+                    "./model.json",
+                    "./metadata.json"
+                );
+                status.textContent = "Model ready!";
+                upload.disabled = false;
+            } catch (error) {
+                status.textContent = "Unable to load the model.";
+            }
+        }
+
+        upload.addEventListener("change", async function () {
+            const file = upload.files[0];
+            if (!file) return;
+
+            const url = URL.createObjectURL(file);
+
+            preview.onload = async function () {
+                try {
+                    const predictions = await model.predict(preview);
+                    const results = document.getElementById("results");
+                    results.innerHTML = "";
+
+                    predictions.sort((a, b) => b.probability - a.probability);
+
+                    document.getElementById("prediction").textContent =
+                        "Prediction: " + predictions[0].className;
+
+                    predictions.forEach(p => {
+                        const percent = (p.probability * 100).toFixed(1);
+                        results.innerHTML += `
+                            <strong>${p.className}: ${percent}%</strong>
+                            <div class="bar">
+                                <div class="fill" style="width:${percent}%"></div>
+                            </div>
+                        `;
+                    });
+
+                    status.textContent = "Classification complete!";
+                } catch (error) {
+                    status.textContent = "Unable to classify this image.";
+                } finally {
+                    URL.revokeObjectURL(url);
+                    upload.disabled = false;
+                }
+            };
+
+            preview.onerror = function () {
+                status.textContent = "Unable to open this image.";
+                URL.revokeObjectURL(url);
+                upload.disabled = false;
+            };
+
+            upload.disabled = true;
+            status.textContent = "Classifying image...";
+            preview.hidden = false;
+            preview.src = url;
+        });
+
+        init();
+    </script>
+</body>
+</html>
